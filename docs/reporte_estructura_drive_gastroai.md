@@ -40,9 +40,7 @@
 | 001a41c2-2a5d-40b1-8fd5-b5f2f292277b | Lower GI | cecum   | anatomical-landmarks |
 | 006af0aa-2044-4477-964d-10d9e043fb78 | Lower GI | cecum   | anatomical-landmarks |
 
-### Archivo: `egid/metadata.xlsx`
 
-❌ _Error al leer el archivo_: Excel file format cannot be determined, you must specify an engine manually.
 
 ## 3. Estructura de Rutas Internas de Archivos `.ZIP`
 
