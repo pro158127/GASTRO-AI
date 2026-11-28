@@ -119,7 +119,7 @@ class Analisis(Base):
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     # El A-AAAA-NNNNNN que ve el doctor; sale de la secuencia analisis_codigo_seq (RNF-24)
     codigo: Mapped[str] = mapped_column(Text, unique=True)
-    # Tampoco cambia nunca: trigger analisis_caso_fijo en 0002
+    # Tampoco cambia nunca: trigger analisis_identificador_fijo en 0005
     caso_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("CasoPaciente.id", ondelete="RESTRICT", onupdate="CASCADE")
     )
@@ -166,6 +166,11 @@ class Analisis(Base):
         DateTime(timezone=True), server_default=func.now()
     )
     completado_en: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Inicio de la entrega actual (POST, reintento o cada entrega del worker). Con esto se
+    # detecta un análisis atascado porque el worker murió y el mensaje no volvió (0004).
+    procesando_desde: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     caso: Mapped[CasoPaciente] = relationship(back_populates="analisis")
     doctor_ejecutor: Mapped[Usuario] = relationship(back_populates="analisis_ejecutados")

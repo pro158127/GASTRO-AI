@@ -153,6 +153,7 @@ backend/
 ├── scripts/cargar_metricas.py  # carga el reporte de evaluación del modelo (RM-06)
 ├── scripts/respaldar.sh, restaurar.sh, respaldo.py  # respaldo y restauración (RNF-26)
 ├── scripts/recuperar_admin.py  # recupera al único administrador (RF-U09 CA 10)
+├── scripts/sembrar_casos.py  # casos y análisis de prueba para un doctor (solo desarrollo)
 └── app/
     ├── main.py              # FastAPI, manejadores de error y routers
     ├── seed.py              # carga inicial (python -m app.seed)
@@ -178,7 +179,7 @@ nueva va en `config.py` **y** en `.env.example` con un valor de ejemplo. Grupos:
 | MinIO | `S3_ENDPOINT_URL` (interno), `S3_PUBLIC_ENDPOINT_URL` (URL firmadas), `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET`, `S3_URL_FIRMADA_SEGUNDOS`, `IMAGEN_TEMPORAL_MINUTOS` (30) |
 | Seudónimo y TOTP | `HMAC_CLAVES` (JSON con todas las versiones), `HMAC_VERSION_ACTUAL`, `TOTP_CLAVE_CIFRADO` |
 | Modelo | `HF_SPACE_URL` (https), `HF_TOKEN`, `GASTROAI_API_KEY` (cabecera `X-API-Key`), `HF_REPO`, `HF_REVISION` (SHA fijo), `HF_SHA256`, `HF_PESOS_ARCHIVO` (respaldo), `HTTP_TIMEOUT_SECONDS` (30), `HF_SIMULADO` (solo desarrollo) |
-| Explicación | `LLM_PROVEEDOR` (gemini), `LLM_MODELO` (gemini-3.5-flash), `LLM_RAZONAMIENTO` (LOW), `LLM_API_KEY`, `LLM_TIMEOUT_SECONDS` (15) |
+| Explicación | `LLM_PROVEEDOR` (gemini), `LLM_MODELO` (gemini-3.5-flash), `LLM_RAZONAMIENTO` (MINIMAL), `LLM_API_KEY`, `LLM_TIMEOUT_SECONDS` (15) |
 | Sesión y bloqueo | `SESION_INACTIVIDAD_MINUTOS` (10), `BLOQUEO_INTENTOS` (5), `BLOQUEO_MINUTOS` (15) |
 | Contraseñas filtradas | `CONTRASENAS_FILTRADAS_ACTIVO`, `..._URL`, `..._TIMEOUT_SECONDS` |
 | Primer administrador | `ADMIN_CORREO`, `ADMIN_TEMPORAL` |
@@ -281,8 +282,9 @@ Cada etapa solo abre sus endpoints; el resto del sistema exige `ACTIVA`. Roles: 
 | GET | `/auth/sesion` | Cualquier etapa | — | `{etapa, usuario, inactividad, casos_recibidos_nuevos}` |
 | POST | `/auth/sesion/continuar` | Cualquier etapa | — | `{ultima_actividad_en}` |
 | POST | `/auth/logout` | Cualquiera (o ninguna) | `{motivo?}` | `204`, borra la cookie |
-| GET | `/perfil` | Cualquier rol | — | `{id, nombre, apellido, correo, telefono, rol: {codigo, nombre}, estado, creado_en, totp_vinculado}` |
+| GET | `/perfil` | Cualquier rol | — | `{id, nombre, apellido, correo, telefono, rol: {codigo, nombre}, estado, creado_en, totp_vinculado, recorrido_visto}` |
 | PATCH | `/perfil` | Cualquier rol | `{nombre?, apellido?, telefono?}` | el perfil (correo y rol se ignoran) |
+| POST | `/perfil/recorrido-visto` | Cualquier rol | — | `204`; idempotente, registra la primera visualización del recorrido |
 | GET | `/admin/usuarios` | `ADMINISTRADOR` | `?q&rol&estado&excluir&orden&pagina&por_pagina` | `{items, paginacion, conteos}` |
 | POST | `/admin/usuarios` | `ADMINISTRADOR` | `{nombre, apellido, correo, telefono?, rol}` | `201 {usuario, credencial}` |
 | GET | `/admin/usuarios/{id}` | `ADMINISTRADOR` | — | usuario + `casos_activos, totp_vinculado, intentos_fallidos, bloqueado_hasta, bloqueado_en, desactivado_en, ultimo_traslado, envios_credencial` |
@@ -704,7 +706,7 @@ servicio confirma con la unidad de trabajo (`repositories/unidad_trabajo.py`).
 
 Celery con Redis como intermediario. Comando en compose:
 `celery -A app.workers.celery_app worker --loglevel=info` (en Windows, `--pool=solo`).
-Tarea `gastroia.procesar_analisis` (`app/workers/tareas.py`, con `acks_late`), etapa por
+Tarea `gastroia.procesar_analisis` (`app/workers/tareas.py`, con `acks_late` y reentrega si muere el proceso), etapa por
 etapa:
 
 1. **ANONIMIZAR:** revisa que la imagen guardada siga sin metadatos.
@@ -719,6 +721,26 @@ etapa:
 
 Cada inferencia deja un renglón en `LogInferencia` (estado `EXITO`, `ERROR` o
 `TIEMPO_AGOTADO`, latencia y el motivo técnico), sin datos clínicos (RF-M03).
+
+**Si el worker muere a la mitad** (hallazgo de QA del #296):
+
+- `task_acks_late` y `task_reject_on_worker_lost`: si el proceso hijo muere (OOM, kill,
+  límite duro), el mensaje vuelve a la cola en vez de quedar como `FAILURE` con el análisis
+  en `PROCESANDO`.
+- Retomar es seguro: `procesar()` solo actúa si el análisis sigue `PROCESANDO`; resultados,
+  regiones y `LogInferencia` se guardan en un solo commit al final, y los mapas usan claves
+  fijas en MinIO.
+- Tope de 3 entregas por análisis (`MAX_ENTREGAS`), contadas en Redis
+  (`entregas:analisis:<id>`, vence en 24 h; `app/adapters/entregas.py`). Al pasarlo:
+  `FALLIDO` con `ERR-1002` y `LogInferencia` con `WORKER_PERDIDO`, sin llamar al Space. El
+  contador se borra cuando la tarea termina, así el reintento del doctor empieza en 1.
+- Tiempos: `task_soft_time_limit` 120 s, `task_time_limit` 150 s y `visibility_timeout` de
+  Redis 300 s (si se cae el worker entero, el mensaje vuelve a los 5 min, no a la hora).
+  Con `--pool=solo` (Windows) Celery no aplica los límites de tiempo.
+- `Analisis.procesando_desde` (migración `0004`) se renueva al pedir, al reintentar y en cada
+  entrega. Si pasan 10 min sin renovarse (el mensaje se perdió), `GET /analisis/{id}`,
+  `/estado` y `/reintento` lo cierran como `FALLIDO` con `ERR-1002` y `LogInferencia` con
+  `SIN_RESPUESTA_WORKER`; desde ahí el doctor puede reintentar.
 
 **Contrato con el Space privado de Hugging Face** (modelo Fold 2, lo implementa el equipo
 de ML en `Model_CNN/Code-to-deploy-model/app.py`):
