@@ -2,7 +2,7 @@
 
 **Revisión documentada:** `79d6728ac382e2e97161d9c27b5efaba40cf2802` · 2026-11-28 · Merge PR #331: integración CI aprobada por el líder.
 
-Este paquete organiza la documentación técnica de `pro158127/GASTRO-AI` según el estado de `Main`. Incluye páginas guía y referencias conservadas desde esa revisión. No incluye código ejecutable, datos de pacientes, secretos ni archivos de entorno locales.
+Este paquete organiza la documentación técnica de `pro158127/GASTRO-AI` según el estado de `Main`. Incluye páginas guía y referencias conservadas desde esa revisión.
 
 ## Índice
 
