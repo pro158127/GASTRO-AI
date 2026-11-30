@@ -168,9 +168,14 @@ $COMPOSE exec api python -m scripts.recuperar_admin --correo admin@hospital.co
 
 ## Métricas del modelo (RM-06)
 
-El reporte de evaluación que entrega el equipo de ML (un JSON con el formato de
-`app/schemas/reporte_evaluacion.py`) se carga así; es lo que muestra el panel de
-métricas del administrador:
+El panel de métricas es de consulta. En la inicialización de Docker Compose, el servicio
+`preparar` ejecuta `app.seed`, que importa el reporte inicial incluido en
+`app/data/reporte_evaluacion_fold2.json` si la revisión coincide con `HF_REPO` y
+`HF_REVISION`. Solo lo inserta si aún no existe para ese modelo y conjunto de prueba;
+los reinicios no reemplazan una carga ni una corrección existente.
+
+Para validar o reemplazar manualmente el reporte de una evaluación corregida, usa un JSON
+con el formato de `app/schemas/reporte_evaluacion.py`:
 
 ```bash
 $COMPOSE exec -T api python -m scripts.cargar_metricas - --revisar < reporte.json   # solo valida
@@ -178,7 +183,8 @@ $COMPOSE exec -T api python -m scripts.cargar_metricas - < reporte.json
 ```
 
 Si algo no cuadra no se guarda nada. Volver a cargar el mismo modelo y conjunto de prueba
-reemplaza el reporte anterior.
+reemplaza el reporte anterior. La pantalla muestra las métricas después de que el reporte
+queda guardado en la base de datos.
 
 ## Respaldos y restauración (RNF-26)
 
