@@ -23,7 +23,7 @@ class ErrorCorreo(Exception):
 
 
 class EnviadorCorreo(Protocol):
-    def enviar(self, destino: str, asunto: str, texto: str) -> None: ...
+    def enviar(self, destino: str, asunto: str, texto: str, html: str | None = None) -> None: ...
 
 
 class EnviadorSmtp:
@@ -41,12 +41,15 @@ class EnviadorSmtp:
         self._usuario, self._contrasena = usuario, contrasena
         self._remitente, self._starttls, self._timeout = remitente, starttls, timeout
 
-    def enviar(self, destino: str, asunto: str, texto: str) -> None:
+    def enviar(self, destino: str, asunto: str, texto: str, html: str | None = None) -> None:
         mensaje = EmailMessage()
         mensaje["From"] = self._remitente
         mensaje["To"] = destino
         mensaje["Subject"] = asunto
         mensaje.set_content(texto)
+        # multipart/alternative: el cliente muestra el HTML y cae al texto si no puede
+        if html:
+            mensaje.add_alternative(html, subtype="html")
         try:
             with smtplib.SMTP(self._host, self._puerto, timeout=self._timeout) as smtp:
                 if self._starttls:
