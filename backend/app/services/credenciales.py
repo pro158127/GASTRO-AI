@@ -26,6 +26,7 @@ from app.models import (
     ResultadoAccion,
     Usuario,
 )
+from app.plantillas.correo_credencial import renderizar as _renderizar_html
 from app.repositories.credenciales_repository import RepositorioCredenciales
 from app.services.analisis import ZONA_COLOMBIA
 from app.services.auditoria import EventoAuditoria, PublicadorEventos
@@ -83,6 +84,34 @@ def _texto(usuario: Usuario, motivo: MotivoCredencial, temporal: str, vence: dat
     )
 
 
+def _html(usuario: Usuario, motivo: MotivoCredencial, temporal: str, vence: datetime) -> str:
+    """Versión HTML del correo, visualmente alineada con la identidad de Gastro-AI."""
+    if usuario.totp_vinculado_en:
+        instrucciones = (
+            "Al entrar, el sistema te pedirá cambiarla y después el código de tu aplicación "
+            "autenticadora, como siempre."
+        )
+    else:
+        instrucciones = (
+            "Al entrar, el sistema te pedirá cambiarla y vincular una aplicación autenticadora "
+            "con un código QR."
+        )
+
+    aviso = None
+    if motivo is MotivoCredencial.RESTABLECIMIENTO and not usuario.totp_vinculado_en:
+        aviso = AVISO_APP_ANTERIOR
+
+    vence_col = vence.astimezone(ZONA_COLOMBIA)
+    return _renderizar_html(
+        nombre=usuario.nombre,
+        introduccion=INTRODUCCIONES[motivo],
+        temporal=temporal,
+        vencimiento=vence_col.strftime("%d/%m/%Y a las %H:%M"),
+        instrucciones_entrada=instrucciones,
+        aviso_app_anterior=aviso,
+    )
+
+
 class ServicioCredenciales:
     def __init__(
         self,
@@ -109,7 +138,10 @@ class ServicioCredenciales:
 
         try:
             self._enviador.enviar(
-                usuario.correo or "", ASUNTOS[motivo], _texto(usuario, motivo, temporal, vence)
+                usuario.correo or "",
+                ASUNTOS[motivo],
+                _texto(usuario, motivo, temporal, vence),
+                html=_html(usuario, motivo, temporal, vence),
             )
             estado, codigo_error = EstadoEnvio.ENVIADO, None
         except ErrorCorreo:
