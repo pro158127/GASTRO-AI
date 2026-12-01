@@ -851,6 +851,12 @@ docker compose exec -T api python -m scripts.cargar_metricas - < reporte.json
 - Un reporte por modelo y conjunto de prueba: volver a cargarlo lo reemplaza.
 - Solo números agregados: el formato no acepta campos de más.
 
+En el arranque de Docker Compose, `preparar` ejecuta `app.seed` y carga el reporte inicial
+incluido en `backend/app/data/reporte_evaluacion_fold2.json` cuando su repositorio y revisión
+coinciden con `HF_REPO` y `HF_REVISION`. La siembra es idempotente: si ya hay métricas para
+ese modelo y conjunto de prueba, no las reemplaza. Para una corrección posterior se usa el
+comando manual de arriba; la pantalla de métricas solo consulta los datos guardados.
+
 ### 3.11 Cómo añadir una funcionalidad nueva (backend)
 
 1. Modelo en `app/models/` (si hace falta) y migración con Alembic.
