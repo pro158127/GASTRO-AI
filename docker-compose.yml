@@ -82,7 +82,16 @@ services:
   # Corre una vez y termina: migraciones, bucket y carga inicial. Se puede repetir sin duplicar
   preparar:
     <<: *backend
-    command: ["sh", "-c", "alembic upgrade head && python -m scripts.init_storage && python -m app.seed"]
+    command:
+      - sh
+      - -c
+      - >-
+        alembic upgrade head && python -m scripts.init_storage && python -m app.seed &&
+        if [ "$${ENVIRONMENT:-development}" = "development" ] &&
+        [ "$${AUTO_CREAR_DOCTOR_DEMO:-false}" = "true" ]; then
+        python -m scripts.crear_usuario_prueba --correo "$${DOCTOR_DEMO_CORREO:-doctor@gastroia.local}"
+        --rol DOCTOR --nombre "$${DOCTOR_DEMO_NOMBRE:-Valentina}"
+        --apellido "$${DOCTOR_DEMO_APELLIDO:-Rios}" --omitir-si-existe; fi
     restart: "no"
     depends_on:
       postgres:

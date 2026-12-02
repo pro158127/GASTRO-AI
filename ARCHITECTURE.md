@@ -857,6 +857,11 @@ coinciden con `HF_REPO` y `HF_REVISION`. La siembra es idempotente: si ya hay m�
 ese modelo y conjunto de prueba, no las reemplaza. Para una corrección posterior se usa el
 comando manual de arriba; la pantalla de métricas solo consulta los datos guardados.
 
+En desarrollo, `preparar` también crea el usuario ficticio `doctor@gastroia.local` si
+`AUTO_CREAR_DOCTOR_DEMO=true` y la cuenta aún no existe. Se genera una contraseña temporal
+aleatoria de 72 horas y se muestra una sola vez en los logs de `preparar`. Con
+`ENVIRONMENT=production` no se ejecuta este paso; las cuentas se crean desde la aplicación.
+
 ### 3.11 Cómo añadir una funcionalidad nueva (backend)
 
 1. Modelo en `app/models/` (si hace falta) y migración con Alembic.

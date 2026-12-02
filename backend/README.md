@@ -53,7 +53,12 @@ SMTP real configurado en `backend/.env`.
 
 ## Usuarios de prueba (solo desarrollo)
 
-La carga inicial crea el primer administrador. Para probar con otros roles:
+La carga inicial crea el primer administrador y, por defecto, también crea el doctor ficticio
+`doctor@gastroia.local`. Su contraseña temporal aleatoria se imprime una sola vez en los logs
+de `preparar` y vence en 72 h. El arranque omite la cuenta si ya existe. Esto solo ocurre con
+`ENVIRONMENT=development`; producción crea cuentas desde la aplicación.
+
+Para crear manualmente otros usuarios de prueba:
 
 ```bash
 python -m scripts.crear_usuario_prueba --correo doctor@gastroia.local            # DOCTOR
