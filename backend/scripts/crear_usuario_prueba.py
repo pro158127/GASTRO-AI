@@ -64,22 +64,33 @@ def main() -> None:
     lector.add_argument("--rol", choices=[r.value for r in CodigoRol], default="DOCTOR")
     lector.add_argument("--nombre", default="Ana")
     lector.add_argument("--apellido", default="Pérez")
+    lector.add_argument(
+        "--omitir-si-existe",
+        action="store_true",
+        help="no falla si el correo ya tiene una cuenta (para el arranque local)",
+    )
     argumentos = lector.parse_args()
 
     if get_settings().environment != "development":
         raise SystemExit("Este script solo corre con ENVIRONMENT=development.")
     try:
         with SessionLocal.begin() as db:
+            correo = argumentos.correo.strip().lower()
+            if argumentos.omitir_si_existe and db.scalar(
+                select(Usuario.id).where(Usuario.correo == correo)
+            ) is not None:
+                print(f"Usuario de prueba {correo}: ya existe; no se duplicó.")
+                return
             temporal = crear_usuario_prueba(
                 db,
-                argumentos.correo,
+                correo,
                 CodigoRol(argumentos.rol),
                 argumentos.nombre,
                 argumentos.apellido,
             )
     except ErrorUsuarioPrueba as error:
         raise SystemExit(f"No se creó el usuario: {error}") from None
-    print(f"Usuario {argumentos.rol} creado: {argumentos.correo.strip().lower()}")
+    print(f"Usuario {argumentos.rol} creado: {correo}")
     print(f"Contraseña temporal (vence en 72 h, no se vuelve a mostrar): {temporal}")
 
 

@@ -68,6 +68,9 @@ docker compose ps
 - **Primer administrador:** el correo y la contraseña temporal son `ADMIN_CORREO` y
   `ADMIN_TEMPORAL` de `backend/.env`. En el primer ingreso se cambia la contraseña y se
   vincula una app autenticadora (TOTP).
+- **Doctor de demostración (solo desarrollo):** `doctor@gastroia.local`. La contraseña
+  temporal aleatoria aparece una sola vez en `docker compose logs preparar`; vence en 72 h
+  y exige cambio de contraseña y vinculación de TOTP. En producción no se crea esta cuenta.
 - `backend/.env` trae valores de desarrollo. Las claves marcadas «cambia-esto» se generan
   para cada entorno; los comandos están en el mismo archivo.
 
